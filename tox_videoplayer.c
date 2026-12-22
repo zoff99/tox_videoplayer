@@ -3255,8 +3255,11 @@ int main(int argc, char *argv[])
     setvbuf(stdout, NULL, _IOLBF, 0);
 
     printf("--END--\n");
+    fflush(stdout);
 
-    return 0;
+    // do not use "return" or exit() here: the key thread still waits in getchar()
+    // and holds the lock of stdin. exit() needs that lock, so it would hang.
+    _exit(0);
 }
 
 #pragma GCC diagnostic pop
