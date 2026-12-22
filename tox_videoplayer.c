@@ -147,6 +147,7 @@ pthread_mutex_t time___mutex;
 pthread_mutex_t vscale___mutex;
 pthread_mutex_t vsend___mutex;
 #define VIDEO_SEND_THREAD_COUNT_MAX 10
+#define VIDEO_SEND_THREAD_EXIT_WAIT_MS 3000 // on exit wait at most this long for the send threads
 int vsend_thread_count = 0;
 #define PLAY_PAUSED 0
 #define PLAY_PLAYING 1
@@ -1337,9 +1338,12 @@ static void *thread_v_send_bg_func(void *data)
  *
  * The send threads use the decoder and the scaler of the video capture thread,
  * so this must be called before those are freed.
+ *
+ * @return true if all threads are finished, false if the time limit was reached
  */
-static void wait_for_vsend_threads(void)
+static bool wait_for_vsend_threads(void)
 {
+    uint64_t start_ms = current_time_monotonic_default2();
     int running_threads = 1;
 
     while (running_threads > 0)
@@ -1350,9 +1354,16 @@ static void wait_for_vsend_threads(void)
 
         if (running_threads > 0)
         {
+            if ((current_time_monotonic_default2() - start_ms) > VIDEO_SEND_THREAD_EXIT_WAIT_MS)
+            {
+                return false;
+            }
+
             yieldcpu(4);
         }
     }
+
+    return true;
 }
 
 /**
@@ -1979,7 +1990,14 @@ static void *ffmpeg_thread_video_func(void *data)
         }
     }
 
-    wait_for_vsend_threads();
+    if (!wait_for_vsend_threads())
+    {
+        // a send thread is stuck and still uses the decoder, the scaler and ToxAV.
+        // freeing them now would crash, so end the program here without any cleanup.
+        // this is only reached when the program is already quitting.
+        fprintf(stderr, "video send threads did not finish in time, forcing exit\n");
+        _exit(1);
+    }
 
     // Clean up
     av_frame_free(&frame);
