@@ -2721,22 +2721,22 @@ int main(int argc, char *argv[])
                 return (0);
 
             case 'h':
-                printf("Usage: %s [OPTIONS]\n", argv[0]);
-                printf("  -t,                                  tcp only mode\n");
-                printf("  -T,                                  use tor proxy\n");
-                printf("  -i,                                  input filename or \"desktop\" to screenshare\n");
-                printf("  -a,                                  add a friend by ToxID and send a friend request\n");
-                printf("  -r,                                  automatically adjust video bitrate\n");
-                printf("  -m,                                  set max. video bitrate\n");
-                printf("  -b,                                  show progress bar\n");
-                printf("  -d,                                  which X11 display number for desktop capture\n");
-                printf("  -p,                                  on \"desktop\" use this as pulse input device\n");
-                printf("                                           otherwise \"default\" is used\n");
-                printf("  -f,                                  on \"desktop\" use this as capture FPS\n");
-                printf("                                           otherwise \"30\" is used\n");
-                printf("  -v, --version                        show version\n");
-                printf("  -h, --help                           print this help and exit\n");
-                printf("\n");
+                fprintf(stderr, "Usage: %s [OPTIONS]\n", argv[0]);
+                fprintf(stderr, "  -t,                                  tcp only mode\n");
+                fprintf(stderr, "  -T,                                  use tor proxy\n");
+                fprintf(stderr, "  -i,                                  input filename or \"desktop\" to screenshare\n");
+                fprintf(stderr, "  -a,                                  add a friend by ToxID and send a friend request\n");
+                fprintf(stderr, "  -r,                                  automatically adjust video bitrate\n");
+                fprintf(stderr, "  -m,                                  set max. video bitrate\n");
+                fprintf(stderr, "  -b,                                  show progress bar\n");
+                fprintf(stderr, "  -d,                                  which X11 display number for desktop capture\n");
+                fprintf(stderr, "  -p,                                  on \"desktop\" use this as pulse input device\n");
+                fprintf(stderr, "                                           otherwise \"default\" is used\n");
+                fprintf(stderr, "  -f,                                  on \"desktop\" use this as capture FPS\n");
+                fprintf(stderr, "                                           otherwise \"30\" is used\n");
+                fprintf(stderr, "  -v, --version                        show version\n");
+                fprintf(stderr, "  -h, --help                           print this help and exit\n");
+                fprintf(stderr, "\n");
                 return (0);
 
             case 'i':
