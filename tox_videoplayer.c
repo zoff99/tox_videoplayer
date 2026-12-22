@@ -49,6 +49,7 @@
 #define _LARGEFILE_SOURCE // NOLINT(bugprone-reserved-identifier)
 
 #include <ctype.h>
+#include <errno.h>
 #include <getopt.h>
 #include <pthread.h>
 #include <signal.h>
@@ -148,6 +149,7 @@ pthread_mutex_t vscale___mutex;
 pthread_mutex_t vsend___mutex;
 #define VIDEO_SEND_THREAD_COUNT_MAX 10
 #define VIDEO_SEND_THREAD_EXIT_WAIT_MS 3000 // on exit wait at most this long for the send threads
+#define AUDIO_THREAD_EXIT_WAIT_SECONDS 3 // on exit wait at most this long for the audio thread
 int vsend_thread_count = 0;
 #define PLAY_PAUSED 0
 #define PLAY_PLAYING 1
@@ -2759,6 +2761,22 @@ void INThandler(int sig)
 }
 // signal handlers --------------------------------------------------
 
+/**
+ * @brief Waits until the audio thread is finished, but not longer than the time limit.
+ *
+ * @return true if the thread is finished, false if the time limit was reached
+ */
+static bool wait_for_audio_thread(void)
+{
+    // pthread_timedjoin_np() needs the point in time when to give up, not a duration
+    struct timespec give_up_time;
+    clock_gettime(CLOCK_REALTIME, &give_up_time);
+    give_up_time.tv_sec = give_up_time.tv_sec + AUDIO_THREAD_EXIT_WAIT_SECONDS;
+
+    int result = pthread_timedjoin_np(ffmpeg_thread_audio, NULL, &give_up_time);
+    return (result != ETIMEDOUT);
+}
+
 int main(int argc, char *argv[])
 {
     main_loop_running = true;
@@ -3189,7 +3207,13 @@ int main(int argc, char *argv[])
     //**// pthread_join(thread_key, NULL);
 
     ffmpeg_thread_audio_stop = 1;
-    pthread_join(ffmpeg_thread_audio, NULL);
+    if (!wait_for_audio_thread())
+    {
+        // the audio thread is stuck and still uses ToxAV.
+        // freeing ToxAV now would crash, so end the program here without any cleanup.
+        fprintf(stderr, "audio thread did not finish in time, forcing exit\n");
+        _exit(1);
+    }
 
     ffmpeg_thread_video_stop = 1;
     pthread_join(ffmpeg_thread_video, NULL);
