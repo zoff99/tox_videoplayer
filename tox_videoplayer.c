@@ -1332,6 +1332,40 @@ static void *thread_v_send_bg_func(void *data)
     return NULL;
 }
 
+/**
+ * @brief Decides if a captured desktop frame should be sent, to keep the wanted FPS.
+ *
+ * ffmpeg grabs frames too fast after a delay (e.g. after waiting for the call),
+ * because it wants to catch up. Those extra frames must not be sent.
+ *
+ * Only call this from the video capture thread, it does not use a mutex.
+ *
+ * @param now_us The current time in microseconds
+ * @param interval_us The wanted time between 2 frames in microseconds
+ * @param next_due_us The time when the next frame should be sent, will be updated here
+ * @return true if the frame should be sent, false if it should be dropped
+ */
+static bool is_desktop_frame_due(int64_t now_us, int64_t interval_us, int64_t *next_due_us)
+{
+    // frames never arrive perfectly on time, so accept them a little bit early
+    int64_t tolerance_us = interval_us / 4;
+
+    if (now_us < (*next_due_us - tolerance_us))
+    {
+        return false;
+    }
+
+    *next_due_us = *next_due_us + interval_us;
+
+    if (*next_due_us < now_us)
+    {
+        // we are more than 1 frame late (or this is the first frame), do not try to catch up
+        *next_due_us = now_us + interval_us;
+    }
+
+    return true;
+}
+
 static void *ffmpeg_thread_video_func(void *data)
 {
     AVFormatContext *format_ctx = NULL;
@@ -1353,6 +1387,7 @@ static void *ffmpeg_thread_video_func(void *data)
     int ret;
     int64_t ms_desktop_pin = 0;
     int64_t desktop_frame_interval_us = 0; // wanted time between 2 frames, 0 -> unknown
+    int64_t desktop_next_due_us = 0; // when the next frame should be sent
     int desktop_mode = 0;
     int http_mode = 0;
 
@@ -1690,6 +1725,12 @@ static void *ffmpeg_thread_video_func(void *data)
                                 vsend_thread_spawn = 0;
                             }
                             pthread_mutex_unlock(&vsend___mutex);
+
+                            if (!is_desktop_frame_due(av_gettime_relative(), desktop_frame_interval_us, &desktop_next_due_us))
+                            {
+                                vsend_thread_spawn = 0;
+                            }
+
                             if (vsend_thread_spawn == 1)
                             {
                                 if (pthread_create(&thread_v_send_bg, NULL, thread_v_send_bg_func, (void *)vs) != 0)
