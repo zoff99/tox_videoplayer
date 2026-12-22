@@ -1695,7 +1695,7 @@ static void *ffmpeg_thread_video_func(void *data)
 
                     while (ret >= 0)
                     {
-                        while (global_play_status == PLAY_PAUSED)
+                        while ((global_play_status == PLAY_PAUSED) && (main_loop_running))
                         {
                             yieldcpu(4);
                         }
@@ -2260,7 +2260,7 @@ static void *ffmpeg_thread_audio_func(void *data)
 
                 while (ret >= 0)
                 {
-                    while (global_play_status == PLAY_PAUSED)
+                    while ((global_play_status == PLAY_PAUSED) && (main_loop_running))
                     {
                         yieldcpu(4);
                     }
