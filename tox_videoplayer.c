@@ -1733,18 +1733,23 @@ static void *ffmpeg_thread_video_func(void *data)
 
                             if (vsend_thread_spawn == 1)
                             {
+                                // count the thread before it starts, it could finish very quickly
+                                pthread_mutex_lock(&vsend___mutex);
+                                vsend_thread_count++;
+                                // printf("vsend_thread_count:%d\n", vsend_thread_count);
+                                pthread_mutex_unlock(&vsend___mutex);
+
                                 if (pthread_create(&thread_v_send_bg, NULL, thread_v_send_bg_func, (void *)vs) != 0)
                                 {
                                     printf("VSend Thread create failed\n");
+                                    pthread_mutex_lock(&vsend___mutex);
+                                    vsend_thread_count--;
+                                    pthread_mutex_unlock(&vsend___mutex);
                                     av_frame_free(&frame2);
                                     free(vs);
                                 }
                                 else
                                 {
-                                    pthread_mutex_lock(&vsend___mutex);
-                                    vsend_thread_count++;
-                                    // printf("vsend_thread_count:%d\n", vsend_thread_count);
-                                    pthread_mutex_unlock(&vsend___mutex);
                                     pthread_setname_np(thread_v_send_bg, "t_vsend");
                                     if (pthread_detach(thread_v_send_bg))
                                     {
