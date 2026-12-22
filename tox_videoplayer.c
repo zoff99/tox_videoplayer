@@ -1333,6 +1333,29 @@ static void *thread_v_send_bg_func(void *data)
 }
 
 /**
+ * @brief Waits until all background video send threads are finished.
+ *
+ * The send threads use the decoder and the scaler of the video capture thread,
+ * so this must be called before those are freed.
+ */
+static void wait_for_vsend_threads(void)
+{
+    int running_threads = 1;
+
+    while (running_threads > 0)
+    {
+        pthread_mutex_lock(&vsend___mutex);
+        running_threads = vsend_thread_count;
+        pthread_mutex_unlock(&vsend___mutex);
+
+        if (running_threads > 0)
+        {
+            yieldcpu(4);
+        }
+    }
+}
+
+/**
  * @brief Decides if a captured desktop frame should be sent, to keep the wanted FPS.
  *
  * ffmpeg grabs frames too fast after a delay (e.g. after waiting for the call),
@@ -1955,6 +1978,8 @@ static void *ffmpeg_thread_video_func(void *data)
             yieldcpu(400);
         }
     }
+
+    wait_for_vsend_threads();
 
     // Clean up
     av_frame_free(&frame);
