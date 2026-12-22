@@ -528,11 +528,11 @@ static bool add_friend_by_toxid(Tox *tox, const char *toxid_hex)
 
     if (error == TOX_ERR_FRIEND_ADD_OK)
     {
-        printf("friend request sent to: %s\n", toxid_hex);
+        fprintf(stderr, "friend request sent to: %s\n", toxid_hex);
     }
     else if ((error == TOX_ERR_FRIEND_ADD_ALREADY_SENT) || (error == TOX_ERR_FRIEND_ADD_SET_NEW_NOSPAM))
     {
-        printf("friend was already added: %s\n", toxid_hex);
+        fprintf(stderr, "friend was already added: %s\n", toxid_hex);
     }
     else
     {
