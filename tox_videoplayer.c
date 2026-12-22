@@ -64,6 +64,7 @@
 #include <libavformat/avformat.h>
 #include <libavutil/avutil.h>
 #include <libavutil/imgutils.h>
+#include <libavutil/parseutils.h>
 #include <libavutil/time.h>
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
@@ -1351,6 +1352,7 @@ static void *ffmpeg_thread_video_func(void *data)
     uint8_t **converted_samples = NULL;
     int ret;
     int64_t ms_desktop_pin = 0;
+    int64_t desktop_frame_interval_us = 0; // wanted time between 2 frames, 0 -> unknown
     int desktop_mode = 0;
     int http_mode = 0;
 
@@ -1392,6 +1394,16 @@ static void *ffmpeg_thread_video_func(void *data)
             capture_fps = global_desktop_capture_fps;
         }
         fprintf(stderr, "Display Screen capture FPS: %s\n", capture_fps);
+
+        // use the ffmpeg parser, so that values like "30000/1001" also work
+        AVRational wanted_fps;
+        if (av_parse_video_rate(&wanted_fps, capture_fps) < 0)
+        {
+            fprintf(stderr, "Display Screen capture FPS is not valid: %s\n", capture_fps);
+            return NULL;
+        }
+        desktop_frame_interval_us = av_rescale(1000000, wanted_fps.den, wanted_fps.num);
+        fprintf(stderr, "Display Screen frame interval: %ld us\n", (long)desktop_frame_interval_us);
 
         AVDictionary* options = NULL;
         // set some options ----------------------
