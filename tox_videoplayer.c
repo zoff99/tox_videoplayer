@@ -1242,7 +1242,7 @@ static void *thread_v_send_bg_func(void *data)
     if (yuv_buffer == NULL) {
         fprintf(stderr, "Error: could not allocate YUV buffer\n");
 
-        av_frame_unref(frame2);
+        av_frame_free(&frame2);
         free(vs);
         pthread_mutex_lock(&vsend___mutex);
         vsend_thread_count--;
@@ -1320,7 +1320,7 @@ static void *thread_v_send_bg_func(void *data)
     }
 
     av_free(yuv_buffer);
-    av_frame_unref(frame2);
+    av_frame_free(&frame2);
     free(vs);
     pthread_mutex_lock(&vsend___mutex);
     vsend_thread_count--;
@@ -1736,7 +1736,7 @@ static void *ffmpeg_thread_video_func(void *data)
                                 if (pthread_create(&thread_v_send_bg, NULL, thread_v_send_bg_func, (void *)vs) != 0)
                                 {
                                     printf("VSend Thread create failed\n");
-                                    av_frame_unref(frame2);
+                                    av_frame_free(&frame2);
                                     free(vs);
                                 }
                                 else
@@ -1755,7 +1755,7 @@ static void *ffmpeg_thread_video_func(void *data)
                             }
                             else
                             {
-                                av_frame_unref(frame2);
+                                av_frame_free(&frame2);
                                 free(vs);
                             }
                         }
@@ -1824,7 +1824,7 @@ static void *ffmpeg_thread_video_func(void *data)
                             if (global_need_video_seek != 0)
                             {
                                 global_need_video_seek = 0;
-                                av_frame_unref(frame2);
+                                av_frame_free(&frame2);
                                 int seek_res = seek_stream(format_ctx, video_codec_ctx, video_stream_index);
                                 fprintf(stderr, "seek frame res:%d\n", seek_res);
                                 show_seek_forward();
@@ -1835,7 +1835,7 @@ static void *ffmpeg_thread_video_func(void *data)
                                 if (cond)
                                 {
                                     // skip frames, we are seeking forward most likely
-                                    av_frame_unref(frame2);
+                                    av_frame_free(&frame2);
                                     //int seek_res = seek_stream(format_ctx, video_codec_ctx, video_stream_index);
                                     // fprintf(stderr, "SKIP frame %d %ld %ld\n", global_play_status, ms, global_pts);
                                     show_seek_forward();
@@ -1918,7 +1918,7 @@ static void *ffmpeg_thread_video_func(void *data)
                                             // global_play_status == PLAY_PAUSED
                                         }
                                     }
-                                    av_frame_unref(frame2);
+                                    av_frame_free(&frame2);
                                 }
                             }
 
