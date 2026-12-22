@@ -127,6 +127,7 @@ static char *global_decoder_string = "";
 static char *global_encoder_string = "";
 static ToxAV *toxav = NULL;
 static const int global_friend_num = 0; // we always only use the first friend
+char *global_add_friend_toxid = NULL; // ToxID given with "-a", or NULL
 char *global_pulse_inputdevice_name = NULL;
 char *global_desktop_capture_fps = NULL;
 char* global_desktop_display_num_str = NULL;
@@ -477,6 +478,80 @@ static void friend_request_cb(Tox *tox, const uint8_t *public_key, const uint8_t
 {
     tox_friend_add_norequest(tox, public_key, NULL);
     updateToxSavedata(tox);
+}
+
+/**
+ * @brief Checks that a string looks like a ToxID (correct length, only hex digits).
+ *
+ * The checksum inside the ToxID is checked later by tox_friend_add().
+ *
+ * @param toxid_hex The ToxID as text, must be NULL terminated
+ * @return true if the text can be converted to a binary ToxID
+ */
+static bool is_valid_toxid_string(const char *toxid_hex)
+{
+    size_t wanted_length = tox_address_size() * 2; // 2 hex digits per byte
+
+    if (strlen(toxid_hex) != wanted_length)
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < wanted_length; i++)
+    {
+        if (!isxdigit((unsigned char)toxid_hex[i]))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * @brief Adds a friend by ToxID and sends a friend request.
+ *
+ * It is not an error if the friend was already added before.
+ *
+ * @param tox The Tox instance
+ * @param toxid_hex The ToxID as text, already checked by is_valid_toxid_string()
+ * @return true if the friend is on our friend list now
+ */
+static bool add_friend_by_toxid(Tox *tox, const char *toxid_hex)
+{
+    const char *request_message = "ToxVideoplayer";
+    uint8_t toxid_bin[TOX_ADDRESS_SIZE];
+    hex_string_to_bin2(toxid_hex, toxid_bin);
+
+    Tox_Err_Friend_Add error;
+    tox_friend_add(tox, toxid_bin, (const uint8_t *)request_message, strlen(request_message), &error);
+
+    if (error == TOX_ERR_FRIEND_ADD_OK)
+    {
+        printf("friend request sent to: %s\n", toxid_hex);
+    }
+    else if ((error == TOX_ERR_FRIEND_ADD_ALREADY_SENT) || (error == TOX_ERR_FRIEND_ADD_SET_NEW_NOSPAM))
+    {
+        printf("friend was already added: %s\n", toxid_hex);
+    }
+    else
+    {
+        fprintf(stderr, "could not add friend, error: %d (%d means wrong checksum)\n",
+                (int)error, (int)TOX_ERR_FRIEND_ADD_BAD_CHECKSUM);
+        return false;
+    }
+
+    updateToxSavedata(tox);
+
+    // the first bytes of a ToxID are the public key of the friend
+    uint32_t friend_num = tox_friend_by_public_key(tox, toxid_bin, NULL);
+    if (friend_num != (uint32_t)global_friend_num)
+    {
+        fprintf(stderr, "WARNING: this is friend %u, but only friend %d is used for calls\n",
+                friend_num, global_friend_num);
+    }
+
+    return true;
 }
 
 static void call_state_callback(ToxAV *av, uint32_t friend_number, uint32_t state, void *user_data)
@@ -2589,7 +2664,7 @@ int main(int argc, char *argv[])
 
     char *input_file_arg_str = NULL;
     int opt;
-    const char     *short_opt = "bhvTti:d:p:f:xrm:";
+    const char     *short_opt = "a:bhvTti:d:p:f:xrm:";
     struct option   long_opt[] =
     {
         {"help",          no_argument,       NULL, 'h'},
@@ -2611,6 +2686,15 @@ int main(int argc, char *argv[])
 
             case 'T':
                 use_tor = 1;
+                break;
+
+            case 'a':
+                if (!is_valid_toxid_string(optarg))
+                {
+                    fprintf(stderr, "invalid ToxID, it must have %d hex digits\n", (int)(tox_address_size() * 2));
+                    return (-5);
+                }
+                global_add_friend_toxid = optarg;
                 break;
 
             case 'b':
@@ -2641,6 +2725,7 @@ int main(int argc, char *argv[])
                 printf("  -t,                                  tcp only mode\n");
                 printf("  -T,                                  use tor proxy\n");
                 printf("  -i,                                  input filename or \"desktop\" to screenshare\n");
+                printf("  -a,                                  add a friend by ToxID and send a friend request\n");
                 printf("  -r,                                  automatically adjust video bitrate\n");
                 printf("  -m,                                  set max. video bitrate\n");
                 printf("  -b,                                  show progress bar\n");
@@ -2860,6 +2945,18 @@ int main(int argc, char *argv[])
 
 
     // ----- CALLBACKS -----
+
+    if (global_add_friend_toxid != NULL)
+    {
+        if (!add_friend_by_toxid(tox, global_add_friend_toxid))
+        {
+            restore_term();
+            toxav_kill(toxav);
+            tox_utils_kill(tox);
+            return (-5);
+        }
+    }
+
     // ----- bootstrap -----
     printf("Tox bootstrapping\n");
 
